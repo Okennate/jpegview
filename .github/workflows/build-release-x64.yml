@@ -7,7 +7,7 @@ jobs:
     runs-on: windows-2022
     steps:
     - uses: actions/checkout@v4
-      
+
     - name: Apply button patch
       run: git apply --ignore-whitespace --include="src/*" toggle-panel-button.patch
 
@@ -16,12 +16,12 @@ jobs:
     - name: Get WTL
       run: git submodule update --init deps/WTL-sf
 
-    - name: Build (app and WIC loader, no installer)
-      run: msbuild src\JPEGView.sln /t:JPEGView;WICLoader /p:Configuration=Release /p:Platform=x64 /p:PlatformToolset=v143
+    - name: Build app and installer
+      run: msbuild src\JPEGView.sln /p:Configuration=Release /p:Platform=x64 /p:PlatformToolset=v143
       shell: cmd
 
     - uses: actions/upload-artifact@v4
       with:
-        name: JPEGView-Release-x64
-        path: src/JPEGView/bin/x64/Release
+        name: JPEGView-Installer-x64
+        path: src/JPEGView.Setup/bin/x64/Release/*.msi
         if-no-files-found: error
