@@ -114,6 +114,18 @@ index 090a9da..73e74dc 100644
 +        name: JPEGView-Release-x64
 +        path: src/JPEGView/bin/x64/Release
 +        if-no-files-found: error
+diff --git a/src/JPEGView/GUIControls.cpp b/src/JPEGView/GUIControls.cpp
+index 1f8b154..a43add5 100644
+--- a/src/JPEGView/GUIControls.cpp
++++ b/src/JPEGView/GUIControls.cpp
+@@ -466,7 +466,6 @@ void CButtonCtrl::Draw(CDC & dc, CRect position, bool bBlack) {
+ 		hPen = ::CreatePen(PS_SOLID, 1, (m_bDragging && m_bHighlight) ? CSettingsProvider::This().ColorHighlight() : m_bActive ? CSettingsProvider::This().ColorSelected() : CSettingsProvider::This().ColorGUI());
+ 		hOldPen = dc.SelectPen(hPen);
+ 	}
+-	HelpersGUI::DrawRectangle(dc, position);
+ 	if (m_sText.GetLength() > 0) {
+ 		HelpersGUI::SelectDefaultGUIFont(dc);
+ 		dc.SetBkMode(TRANSPARENT);
 diff --git a/src/JPEGView/ImageProcPanelCtl.cpp b/src/JPEGView/ImageProcPanelCtl.cpp
 index d06b30d..8c77617 100644
 --- a/src/JPEGView/ImageProcPanelCtl.cpp
@@ -236,7 +248,7 @@ index d7476e3..a5a55fb 100644
  
  	bool RenameCurrentFile(LPCTSTR sNewFileTitle);
 diff --git a/src/JPEGView/NavigationPanel.cpp b/src/JPEGView/NavigationPanel.cpp
-index a792835..ccc722d 100644
+index a792835..b81c443 100644
 --- a/src/JPEGView/NavigationPanel.cpp
 +++ b/src/JPEGView/NavigationPanel.cpp
 @@ -19,6 +19,7 @@
@@ -291,6 +303,69 @@ index a792835..ccc722d 100644
  void CNavigationPanel::PaintEndBtn(void* pContext, const CRect& rect, CDC& dc) {
  	CRect r = Helpers::InflateRect(rect, 0.3f);
  
+@@ -282,14 +302,22 @@ void CNavigationPanel::PaintZoomFitToggleBtn(void* pContext, const CRect& rect,
+ 	}
+ }
+ 
++// Icon: two diagonal arrows pointing to opposite corners
+ void CNavigationPanel::PaintWindowModeBtn(void* pContext, const CRect& rect, CDC& dc) {
+-	CRect r = Helpers::InflateRect(rect, 0.25f);
+-
+-	dc.SelectStockBrush(HOLLOW_BRUSH);
+-	dc.Rectangle(&r);
+-	int nTop = r.top + r.Height()/4;
+-	dc.MoveTo(r.left + 1, nTop);
+-	dc.LineTo(r.right, nTop);
++	CRect r = Helpers::InflateRect(rect, 0.27f);
++	int nHead = r.Width() / 3;
++
++	// shaft from bottom left to top right
++	dc.MoveTo(r.left, r.bottom);
++	dc.LineTo(r.right + 1, r.top - 1);
++	// upper right head
++	dc.MoveTo(r.right - nHead, r.top);
++	dc.LineTo(r.right, r.top);
++	dc.LineTo(r.right, r.top + nHead + 1);
++	// lower left head
++	dc.MoveTo(r.left, r.bottom - nHead);
++	dc.LineTo(r.left, r.bottom);
++	dc.LineTo(r.left + nHead + 1, r.bottom);
+ }
+ 
+ void CNavigationPanel::PaintRotateCWBtn(void* pContext, const CRect& rect, CDC& dc) {
+@@ -352,18 +380,25 @@ void CNavigationPanel::PaintPerspectiveBtn(void* pContext, const CRect& rect, CD
+ 	dc.LineTo(r.left + nW, r.bottom);
+ }
+ 
++// Icon: padlock with a rounded body
+ void CNavigationPanel::PaintKeepParamsBtn(void* pContext, const CRect& rect, CDC& dc) {
+ 	CRect r = Helpers::InflateRect(rect, 0.25f);
+-	int nX = (int)(r.Width()*0.28f);
+-	int nY = r.bottom - (int)(r.Height()*0.25f);
++	int nInset = (int)(r.Width()*0.12f);
++	int nShackle = (int)(r.Width()*0.27f);
++	int nBodyTop = r.top + (int)(r.Height()*0.45f);
++	int nBend = r.top + (int)(r.Height()*0.22f);
++	int nCorner = max(2, r.Width() / 3);
+ 	int nXM = (r.left + r.right) >> 1;
+ 
+ 	dc.SelectStockBrush(HOLLOW_BRUSH);
+-	dc.Rectangle(r.left + nX, r.top, r.right - nX, nY);
+-	dc.MoveTo(r.left + nX, nY - nX);
+-	dc.LineTo(r.right - nX, nY - nX);
+-	dc.MoveTo(nXM, nY);
+-	dc.LineTo(nXM, r.bottom + 1);
++	dc.RoundRect(r.left + nInset, nBodyTop, r.right - nInset + 1, r.bottom + 1, nCorner, nCorner);
++	// shackle
++	dc.MoveTo(r.left + nShackle, nBodyTop);
++	dc.LineTo(r.left + nShackle, nBend);
++	dc.LineTo(nXM - 1, r.top);
++	dc.LineTo(nXM + 1, r.top);
++	dc.LineTo(r.right - nShackle, nBend);
++	dc.LineTo(r.right - nShackle, nBodyTop);
+ }
+ 
+ void CNavigationPanel::PaintLandscapeModeBtn(void* pContext, const CRect& rect, CDC& dc) {
 diff --git a/src/JPEGView/NavigationPanel.h b/src/JPEGView/NavigationPanel.h
 index 78cd70e..c4d67ea 100644
 --- a/src/JPEGView/NavigationPanel.h
