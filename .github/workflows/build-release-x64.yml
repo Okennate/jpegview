@@ -7,6 +7,9 @@ jobs:
     runs-on: windows-2022
     steps:
     - uses: actions/checkout@v4
+      
+    - name: Apply button patch
+      run: git apply --ignore-whitespace --include="src/*" toggle-panel-button.patch
 
     - uses: microsoft/setup-msbuild@v2
 
