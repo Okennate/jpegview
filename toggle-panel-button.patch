@@ -423,7 +423,7 @@ index 78cd70e..c4d67ea 100644
  	int m_nWidth, m_nHeight;
  	int m_nBorder;
 diff --git a/src/JPEGView/NavigationPanelCtl.cpp b/src/JPEGView/NavigationPanelCtl.cpp
-index a0d4f4d..76f5980 100644
+index a0d4f4d..d45263c 100644
 --- a/src/JPEGView/NavigationPanelCtl.cpp
 +++ b/src/JPEGView/NavigationPanelCtl.cpp
 @@ -11,6 +11,7 @@
@@ -561,6 +561,15 @@ index a0d4f4d..76f5980 100644
  }
  
  void CNavigationPanelCtl::SetMouseInNavPanel(bool value) {
+@@ -314,7 +301,7 @@ void CNavigationPanelCtl::SetMouseInNavPanel(bool value) {
+ 		for (iter = controls.begin(); iter != controls.end( ); iter++ ) {
+ 			CButtonCtrl* pButton = dynamic_cast<CButtonCtrl*>(iter->second);
+ 			if (pButton != NULL) {
+-				pButton->SetDimmingFactor(m_bMouseInNavPanel ? 0.5f : 0.0f);
++				pButton->SetDimmingFactor(0.0f); // no dark square behind the icons
+ 			}
+ 		}
+ 	}
 @@ -330,6 +317,13 @@ void CNavigationPanelCtl::MoveMouseCursorToButton(CButtonCtrl & sender, const CR
  	}
  }
