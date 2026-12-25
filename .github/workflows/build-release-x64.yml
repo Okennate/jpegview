@@ -1,10 +1,24 @@
 name: Build x64 (Release)
 
-on: [push, pull_request]
+on: [push, workflow_dispatch]
 
 jobs:
-  call-workflow-build:
-    uses: ./.github/workflows/workflow-build-wtl-submodule.yml
-    with:
-      platform-arch: x64
-      build-config: Release
+  build:
+    runs-on: windows-2022
+    steps:
+    - uses: actions/checkout@v4
+
+    - uses: microsoft/setup-msbuild@v2
+
+    - name: Get WTL
+      run: git submodule update --init deps/WTL-sf
+
+    - name: Build (app and WIC loader, no installer)
+      run: msbuild src\JPEGView.sln /t:JPEGView;WICLoader /p:Configuration=Release /p:Platform=x64 /p:PlatformToolset=v143
+      shell: cmd
+
+    - uses: actions/upload-artifact@v4
+      with:
+        name: JPEGView-Release-x64
+        path: src/JPEGView/bin/x64/Release
+        if-no-files-found: error
