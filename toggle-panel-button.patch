@@ -115,7 +115,7 @@ index 090a9da..73e74dc 100644
 +        path: src/JPEGView/bin/x64/Release
 +        if-no-files-found: error
 diff --git a/src/JPEGView/ImageProcPanelCtl.cpp b/src/JPEGView/ImageProcPanelCtl.cpp
-index d06b30d..2b3e65b 100644
+index d06b30d..8c77617 100644
 --- a/src/JPEGView/ImageProcPanelCtl.cpp
 +++ b/src/JPEGView/ImageProcPanelCtl.cpp
 @@ -23,7 +23,6 @@ CImageProcPanelCtl::CImageProcPanelCtl(CMainDlg* pMainDlg, CImageProcessingParam
@@ -126,7 +126,7 @@ index d06b30d..2b3e65b 100644
  	m_pPanel = m_pImageProcPanel = new CImageProcessingPanel(pMainDlg->GetHWND(), this, pParams, pEnableLDC, pEnableContrastCorr);
  	m_pImageProcPanel->GetBtnUnsharpMask()->SetButtonPressedHandler(&OnUnsharpMask, this);
  	m_pImageProcPanel->GetBtnSaveTo()->SetButtonPressedHandler(&(CMainDlg::OnExecuteCommand), pMainDlg, IDM_SAVE_PARAM_DB);
-@@ -52,11 +51,9 @@ void CImageProcPanelCtl::SetVisible(bool bVisible) {
+@@ -52,11 +51,11 @@ void CImageProcPanelCtl::SetVisible(bool bVisible) {
  			if (!bVisible) {
  				m_pImageProcPanel->GetTooltipMgr().RemoveActiveTooltip();
  			}
@@ -137,11 +137,13 @@ index d06b30d..2b3e65b 100644
 -			}
 +			// keep the navigation panel fully shown and highlight the toggle button while open
 +			m_pMainDlg->GetNavPanelCtl()->EndNavPanelAnimation();
++			m_pMainDlg->GetNavPanelCtl()->GetNavPanel()->SetAboveImageProcPanel(bVisible);
++			m_pMainDlg->Invalidate(FALSE); // the navigation panel has moved
 +			m_pMainDlg->GetNavPanelCtl()->GetNavPanel()->GetBtnImageProc()->SetActive(bVisible);
  		}
  	}
  }
-@@ -89,18 +86,10 @@ void CImageProcPanelCtl::AfterNewImageLoaded() {
+@@ -89,18 +88,10 @@ void CImageProcPanelCtl::AfterNewImageLoaded() {
  	}
  }
  
@@ -163,7 +165,7 @@ index d06b30d..2b3e65b 100644
  }
  
  bool CImageProcPanelCtl::OnMouseMove(int nX, int nY) {
-@@ -111,34 +100,15 @@ bool CImageProcPanelCtl::OnMouseMove(int nX, int nY) {
+@@ -111,34 +102,15 @@ bool CImageProcPanelCtl::OnMouseMove(int nX, int nY) {
  		SetVisible(false);
  		return false;
  	}
@@ -234,10 +236,18 @@ index d7476e3..a5a55fb 100644
  
  	bool RenameCurrentFile(LPCTSTR sNewFileTitle);
 diff --git a/src/JPEGView/NavigationPanel.cpp b/src/JPEGView/NavigationPanel.cpp
-index a792835..cd9d73f 100644
+index a792835..ccc722d 100644
 --- a/src/JPEGView/NavigationPanel.cpp
 +++ b/src/JPEGView/NavigationPanel.cpp
-@@ -31,6 +31,7 @@ CNavigationPanel::CNavigationPanel(HWND hWnd, INotifiyMouseCapture* pNotifyMouse
+@@ -19,6 +19,7 @@
+ CNavigationPanel::CNavigationPanel(HWND hWnd, INotifiyMouseCapture* pNotifyMouseCapture, CPanel* pImageProcPanel, CKeyMap* keyMap, bool* pFullScreenMode,
+ 		DecisionMethod* isCurrentImageFitToScreen, void* pDecisionMethodParam) : CPanel(hWnd, pNotifyMouseCapture) {
+ 	m_pImageProcPanel = pImageProcPanel;
++	m_bAboveImageProcPanel = false;
+ 	m_clientRect = CRect(0, 0, 0, 0);
+ 	m_fDPIScale *= CSettingsProvider::This().ScaleFactorNavPanel();
+ 	SetScaledWidth(1.0f);
+@@ -31,6 +32,7 @@ CNavigationPanel::CNavigationPanel(HWND hWnd, INotifiyMouseCapture* pNotifyMouse
  	AddUserPaintButton(ID_btnPrev, GetTooltip(keyMap, _T("Show previous image"), IDM_PREV), &PaintPrevBtn);
  	AddGap(ID_gap1, 4);
  	AddUserPaintButton(ID_btnNext, GetTooltip(keyMap, _T("Show next image"), IDM_NEXT), &PaintNextBtn);
@@ -245,7 +255,18 @@ index a792835..cd9d73f 100644
  	AddUserPaintButton(ID_btnEnd, GetTooltip(keyMap, _T("Show last image in folder"), IDM_LAST), &PaintEndBtn);
  	AddGap(ID_gap2, 8);
  	if (CSettingsProvider::This().AllowFileDeletion()) {
-@@ -189,6 +190,24 @@ void CNavigationPanel::PaintNextBtn(void* pContext, const CRect& rect, CDC& dc)
+@@ -91,8 +93,8 @@ CRect CNavigationPanel::PanelRect() {
+ 	}
+ 
+ 	CRect sliderRect = m_pImageProcPanel->PanelRect();
+-	m_clientRect = CRect(CPoint((sliderRect.right + sliderRect.left - m_nWidth)/2, 
+-		((sliderRect.Width() < HelpersGUI::ScaleToScreen(800) || !CSettingsProvider::This().ShowBottomPanel()) ? (sliderRect.bottom - HelpersGUI::ScaleToScreen(26)) : sliderRect.top) - m_nHeight),
++	m_clientRect = CRect(CPoint((sliderRect.right + sliderRect.left - m_nWidth)/2,
++		(m_bAboveImageProcPanel ? sliderRect.top : sliderRect.bottom) - m_nHeight),
+ 		CSize(m_nWidth, m_nHeight));
+ 	return m_clientRect;
+ }
+@@ -189,6 +191,24 @@ void CNavigationPanel::PaintNextBtn(void* pContext, const CRect& rect, CDC& dc)
  	dc.LineTo(nX2, r.bottom);
  }
  
@@ -271,7 +292,7 @@ index a792835..cd9d73f 100644
  	CRect r = Helpers::InflateRect(rect, 0.3f);
  
 diff --git a/src/JPEGView/NavigationPanel.h b/src/JPEGView/NavigationPanel.h
-index 78cd70e..76b32dc 100644
+index 78cd70e..c4d67ea 100644
 --- a/src/JPEGView/NavigationPanel.h
 +++ b/src/JPEGView/NavigationPanel.h
 @@ -29,6 +29,7 @@ public:
@@ -290,7 +311,17 @@ index 78cd70e..76b32dc 100644
  	CButtonCtrl* GetBtnEnd() { return GetControl<CButtonCtrl*>(ID_btnEnd); }
  	CButtonCtrl* GetBtnDelete() { return GetControl<CButtonCtrl*>(ID_btnDelete); }
  	CButtonCtrl* GetBtnZoomMode() { return GetControl<CButtonCtrl*>(ID_btnZoomMode); }
-@@ -65,6 +67,7 @@ private:
+@@ -55,6 +57,9 @@ public:
+ 	virtual CRect PanelRect();
+ 	virtual void RequestRepositioning();
+ 
++	// The panel sits at the bottom edge, or above the image processing panel while that one is open
++	void SetAboveImageProcPanel(bool bAbove) { m_bAboveImageProcPanel = bAbove; RequestRepositioning(); }
++
+ 	bool AdjustMaximalWidth(int nMaxWidth); // return if the width has been adjusted
+ 
+ protected:
+@@ -65,6 +70,7 @@ private:
  	static void PaintHomeBtn(void* pContext, const CRect& rect, CDC& dc);
  	static void PaintPrevBtn(void* pContext, const CRect& rect, CDC& dc);
  	static void PaintNextBtn(void* pContext, const CRect& rect, CDC& dc);
@@ -298,11 +329,35 @@ index 78cd70e..76b32dc 100644
  	static void PaintEndBtn(void* pContext, const CRect& rect, CDC& dc);
  	static void PaintDeleteBtn(void* pContext, const CRect& rect, CDC& dc);
  	static void PaintZoomModeBtn(void* pContext, const CRect& rect, CDC& dc);
+@@ -92,6 +98,7 @@ private:
+ 	DecisionMethod* m_isCurrentImageFitToScreen;
+ 	void* m_pDecisionMethodParam;
+ 	CPanel* m_pImageProcPanel;
++	bool m_bAboveImageProcPanel;
+ 	CRect m_clientRect;
+ 	int m_nWidth, m_nHeight;
+ 	int m_nBorder;
 diff --git a/src/JPEGView/NavigationPanelCtl.cpp b/src/JPEGView/NavigationPanelCtl.cpp
-index a0d4f4d..a71c504 100644
+index a0d4f4d..76f5980 100644
 --- a/src/JPEGView/NavigationPanelCtl.cpp
 +++ b/src/JPEGView/NavigationPanelCtl.cpp
-@@ -40,6 +40,7 @@ CNavigationPanelCtl::CNavigationPanelCtl(CMainDlg* pMainDlg, CPanel* pImageProcP
+@@ -11,6 +11,7 @@
+ #include "RotationPanelCtl.h"
+ #include "PanelMgr.h"
+ #include "PaintMemDCMgr.h"
++#include "HelpersGUI.h"
+ 
+ // Gets the command ID of the file deletion command according to the INI file setting
+ static int GetDeleteCommandId() {
+@@ -30,6 +31,7 @@ CNavigationPanelCtl::CNavigationPanelCtl(CMainDlg* pMainDlg, CPanel* pImageProcP
+ 	m_bEnabled = CSettingsProvider::This().ShowNavPanel();
+ 	m_nMouseX = m_nMouseY = 0;
+ 	m_bMouseInNavPanel = false;
++	m_bRevealed = false;
+ 	m_bInNavPanelAnimation = false;
+ 	m_bFadeOut = false;
+ 	m_fCurrentBlendingFactorNavPanel = CSettingsProvider::This().BlendFactorNavPanel();
+@@ -40,6 +42,7 @@ CNavigationPanelCtl::CNavigationPanelCtl(CMainDlg* pMainDlg, CPanel* pImageProcP
  	m_pNavPanel->GetBtnHome()->SetButtonPressedHandler(&OnGotoImage, this, CMainDlg::POS_First);
  	m_pNavPanel->GetBtnPrev()->SetButtonPressedHandler(&OnGotoImage, this, CMainDlg::POS_Previous);
  	m_pNavPanel->GetBtnNext()->SetButtonPressedHandler(&OnGotoImage, this, CMainDlg::POS_Next);
@@ -310,20 +365,19 @@ index a0d4f4d..a71c504 100644
  	m_pNavPanel->GetBtnEnd()->SetButtonPressedHandler(&OnGotoImage, this, CMainDlg::POS_Last);
  	if (CSettingsProvider::This().AllowFileDeletion()) {
  		m_pNavPanel->GetBtnDelete()->SetButtonPressedHandler(&CMainDlg::OnExecuteCommand, pMainDlg, GetDeleteCommandId());
-@@ -75,9 +76,10 @@ void CNavigationPanelCtl::AdjustMaximalWidth(int nMaxWidth) {
+@@ -75,9 +78,8 @@ void CNavigationPanelCtl::AdjustMaximalWidth(int nMaxWidth) {
  }
  
  bool CNavigationPanelCtl::IsVisible() {
 -	bool bMouseInNavPanel = m_bMouseInNavPanel && !m_pMainDlg->GetImageProcPanelCtl()->IsVisible();
-+	bool bImageProcPanelShown = m_pMainDlg->GetImageProcPanelCtl()->IsVisible();
-+	bool bMouseInNavPanel = m_bMouseInNavPanel;
- 	return m_bEnabled && !(m_fCurrentBlendingFactorNavPanel <= 0.0f && !bMouseInNavPanel) &&
+-	return m_bEnabled && !(m_fCurrentBlendingFactorNavPanel <= 0.0f && !bMouseInNavPanel) &&
 -		!m_pMainDlg->IsInMovieMode() && !m_pMainDlg->IsDoCropping() && (m_pMainDlg->IsMouseOn() || bMouseInNavPanel);
-+		!m_pMainDlg->IsInMovieMode() && !m_pMainDlg->IsDoCropping() && (m_pMainDlg->IsMouseOn() || bMouseInNavPanel || bImageProcPanelShown);
++	return m_bEnabled && !m_pMainDlg->IsInMovieMode() && !m_pMainDlg->IsDoCropping() &&
++		(m_bRevealed || m_pMainDlg->GetImageProcPanelCtl()->IsVisible());
  }
  
  void CNavigationPanelCtl::SetActive(bool bActive) {
-@@ -135,20 +137,15 @@ bool CNavigationPanelCtl::OnMouseMove(int nX, int nY) {
+@@ -135,20 +137,27 @@ bool CNavigationPanelCtl::OnMouseMove(int nX, int nY) {
  	if (bModalPanelShown) {
  		SetMouseInNavPanel(false);
  	} else {
@@ -339,7 +393,19 @@ index a0d4f4d..a71c504 100644
 -			return CPanelController::OnMouseMove(nX, nY);
 -		} else {
 -			m_pNavPanel->GetTooltipMgr().EnableTooltips(false);
-+		bool bMouseInNavPanel = PanelRect().PtInRect(CPoint(nX, nY));
++		// show only when the cursor touches the bottom edge, hide when it moves above the panel
++		bool bRevealed = m_bRevealed;
++		if (nY >= m_pMainDlg->ClientRect().bottom - HelpersGUI::ScaleToScreen(8)) {
++			bRevealed = true;
++		} else if (nY < PanelRect().top) {
++			bRevealed = false;
++		}
++		if (bRevealed != m_bRevealed) {
++			m_bRevealed = bRevealed;
++			m_pMainDlg->InvalidateRect(PanelRect(), FALSE);
++		}
++
++		bool bMouseInNavPanel = (m_bRevealed || bImageProcPanelShown) && PanelRect().PtInRect(CPoint(nX, nY));
 +		if (!bMouseInNavPanel && m_bMouseInNavPanel) {
  			SetMouseInNavPanel(false);
 +			m_pNavPanel->GetTooltipMgr().EnableTooltips(false);
@@ -351,52 +417,90 @@ index a0d4f4d..a71c504 100644
  	}
  
  	return false;
-@@ -157,7 +154,7 @@ bool CNavigationPanelCtl::OnMouseMove(int nX, int nY) {
+@@ -157,7 +166,7 @@ bool CNavigationPanelCtl::OnMouseMove(int nX, int nY) {
  bool CNavigationPanelCtl::OnTimer(int nTimerId) {
  	if (nTimerId == NAVPANEL_TIMER_EVENT_ID) {
  		::KillTimer(m_pMainDlg->GetHWND(), NAVPANEL_TIMER_EVENT_ID);
 -		if (m_bEnabled && !m_pMainDlg->GetImageProcPanelCtl()->IsVisible()) {
-+		if (m_bEnabled) {
++		if (IsVisible()) {
  			bool bMouseInNavPanel = PanelRect().PtInRect(CPoint(m_nMouseX, m_nMouseY));
  			if (bMouseInNavPanel && !m_bMouseInNavPanel) {
  				SetMouseInNavPanel(true);
-@@ -198,6 +195,7 @@ void CNavigationPanelCtl::StartNavPanelTimer(int nTimeout) {
+@@ -197,20 +206,7 @@ void CNavigationPanelCtl::StartNavPanelTimer(int nTimeout) {
+ }
  
  void CNavigationPanelCtl::StartNavPanelAnimation(bool bFadeOut, bool bFast) {
- 	if (m_pMainDlg->GetPanelMgr()->IsModalPanelShown()) return;
-+	if (bFadeOut && m_pMainDlg->GetImageProcPanelCtl()->IsVisible()) return; // toggle button must stay visible
- 	if (!m_bInNavPanelAnimation) {
- 		m_bFadeOut = bFadeOut;
- 		if (!bFadeOut) {
-@@ -286,7 +284,7 @@ void CNavigationPanelCtl::EndNavPanelAnimation() {
+-	if (m_pMainDlg->GetPanelMgr()->IsModalPanelShown()) return;
+-	if (!m_bInNavPanelAnimation) {
+-		m_bFadeOut = bFadeOut;
+-		if (!bFadeOut) {
+-			return; // already visible, do nothing
+-		}
+-		m_bInNavPanelAnimation = true;
+-		m_fCurrentBlendingFactorNavPanel = CSettingsProvider::This().BlendFactorNavPanel();
+-		::SetTimer(m_pMainDlg->GetHWND(), NAVPANEL_ANI_TIMER_EVENT_ID, bFast ? 20 : 100, NULL);
+-	} else if (m_bFadeOut != bFadeOut) {
+-		m_bFadeOut = bFadeOut;
+-		::KillTimer(m_pMainDlg->GetHWND(), NAVPANEL_ANI_TIMER_EVENT_ID);
+-		::SetTimer(m_pMainDlg->GetHWND(), NAVPANEL_ANI_TIMER_EVENT_ID, bFast ? 20 : 100, NULL);
+-	}
++	// no idle fading: visibility only depends on the cursor position
+ }
+ 
+ void CNavigationPanelCtl::DoNavPanelAnimation() {
+@@ -286,24 +282,15 @@ void CNavigationPanelCtl::EndNavPanelAnimation() {
  }
  
  void CNavigationPanelCtl::HideNavPanelTemporary(bool bForce) {
 -	if (bForce || !m_bMouseInNavPanel || m_pMainDlg->GetImageProcPanelCtl()->IsVisible() || m_pMainDlg->IsCropping()) {
-+	if (bForce || m_pMainDlg->IsCropping() || (!m_bMouseInNavPanel && !m_pMainDlg->GetImageProcPanelCtl()->IsVisible())) {
- 		m_bInNavPanelAnimation = true;
- 		m_fCurrentBlendingFactorNavPanel = 0.0;
+-		m_bInNavPanelAnimation = true;
+-		m_fCurrentBlendingFactorNavPanel = 0.0;
++	if (bForce || m_pMainDlg->IsCropping() || !m_bMouseInNavPanel) {
++		m_bRevealed = false;
  		m_pMainDlg->InvalidateRect(PanelRect(), FALSE);
-@@ -330,6 +328,10 @@ void CNavigationPanelCtl::MoveMouseCursorToButton(CButtonCtrl & sender, const CR
+-		m_bFadeOut = true;
+ 	}
+ 	if (bForce) SetMouseInNavPanel(false);
+ }
+ 
+ void CNavigationPanelCtl::ShowNavPanelTemporary() {
+-	if (!m_pMainDlg->GetImageProcPanelCtl()->IsVisible()) {
+-		m_bInNavPanelAnimation = false;
+-		m_fCurrentBlendingFactorNavPanel = CSettingsProvider::This().BlendFactorNavPanel();
+-		m_pMainDlg->InvalidateRect(PanelRect(), FALSE);
+-		m_bFadeOut = true;
+-		::KillTimer(m_pMainDlg->GetHWND(), NAVPANEL_ANI_TIMER_EVENT_ID);
+-		::KillTimer(m_pMainDlg->GetHWND(), NAVPANEL_START_ANI_TIMER_EVENT_ID);
+-	}
++	// clicks on the image do not bring up the panel
+ }
+ 
+ void CNavigationPanelCtl::SetMouseInNavPanel(bool value) {
+@@ -330,6 +317,13 @@ void CNavigationPanelCtl::MoveMouseCursorToButton(CButtonCtrl & sender, const CR
  	}
  }
  
 +void CNavigationPanelCtl::OnToggleImageProcPanel(void* pContext, int nParameter, CButtonCtrl & sender) {
-+	((CNavigationPanelCtl*)pContext)->m_pMainDlg->GetImageProcPanelCtl()->ToggleVisible();
++	CNavigationPanelCtl* pThis = (CNavigationPanelCtl*)pContext;
++	CRect oldRect = pThis->GetPanel()->PanelRect();
++	pThis->m_pMainDlg->GetImageProcPanelCtl()->ToggleVisible();
++	pThis->MoveMouseCursorToButton(sender, oldRect); // the panel moves up or down
 +}
 +
  void CNavigationPanelCtl::OnGotoImage(void* pContext, int nParameter, CButtonCtrl & sender) {
  	CNavigationPanelCtl* pThis = (CNavigationPanelCtl*)pContext;
  	CRect oldRect = pThis->GetPanel()->PanelRect();
 diff --git a/src/JPEGView/NavigationPanelCtl.h b/src/JPEGView/NavigationPanelCtl.h
-index d0a0eda..abb0009 100644
+index d0a0eda..c1fc592 100644
 --- a/src/JPEGView/NavigationPanelCtl.h
 +++ b/src/JPEGView/NavigationPanelCtl.h
-@@ -61,6 +61,7 @@ private:
+@@ -61,6 +61,9 @@ private:
  	void StartNavPanelTimer(int nMilliseconds);
  	void MoveMouseCursorToButton(CButtonCtrl & sender, const CRect & oldRect);
  
 +	static void OnToggleImageProcPanel(void* pContext, int nParameter, CButtonCtrl & sender);
++	bool m_bRevealed; // true after the cursor has reached the bottom edge
++
  	static void OnGotoImage(void* pContext, int nParameter, CButtonCtrl & sender);
  	static void OnToggleZoomFit(void* pContext, int nParameter, CButtonCtrl & sender);
  	static void OnToggleWindowMode(void* pContext, int nParameter, CButtonCtrl & sender);
