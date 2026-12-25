@@ -23,5 +23,5 @@ jobs:
     - uses: actions/upload-artifact@v4
       with:
         name: JPEGView-Installer-x64
-        path: src/JPEGView.Setup/bin/x64/Release/*.msi
+        path: src/JPEGView.Setup/bin/**/*.msi
         if-no-files-found: error
