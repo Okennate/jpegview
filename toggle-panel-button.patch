@@ -115,10 +115,20 @@ index 090a9da..73e74dc 100644
 +        path: src/JPEGView/bin/x64/Release
 +        if-no-files-found: error
 diff --git a/src/JPEGView/GUIControls.cpp b/src/JPEGView/GUIControls.cpp
-index 1f8b154..a43add5 100644
+index 1f8b154..d586b70 100644
 --- a/src/JPEGView/GUIControls.cpp
 +++ b/src/JPEGView/GUIControls.cpp
-@@ -466,7 +466,6 @@ void CButtonCtrl::Draw(CDC & dc, CRect position, bool bBlack) {
+@@ -457,6 +457,9 @@ void CButtonCtrl::PreDraw(CDC & dc, CRect position) {
+ }
+ 
+ void CButtonCtrl::Draw(CDC & dc, CRect position, bool bBlack) {
++	if (bBlack && m_sText.GetLength() == 0) {
++		return; // no black shadow around icon buttons
++	}
+ 	dc.SelectStockBrush(HOLLOW_BRUSH);
+ 	HPEN hPen, hOldPen;
+ 	HPEN hPen2 = NULL;
+@@ -466,7 +469,6 @@ void CButtonCtrl::Draw(CDC & dc, CRect position, bool bBlack) {
  		hPen = ::CreatePen(PS_SOLID, 1, (m_bDragging && m_bHighlight) ? CSettingsProvider::This().ColorHighlight() : m_bActive ? CSettingsProvider::This().ColorSelected() : CSettingsProvider::This().ColorGUI());
  		hOldPen = dc.SelectPen(hPen);
  	}
@@ -579,3 +589,16 @@ index d0a0eda..c1fc592 100644
  	static void OnGotoImage(void* pContext, int nParameter, CButtonCtrl & sender);
  	static void OnToggleZoomFit(void* pContext, int nParameter, CButtonCtrl & sender);
  	static void OnToggleWindowMode(void* pContext, int nParameter, CButtonCtrl & sender);
+diff --git a/src/JPEGView/WndButtonPanelCtl.h b/src/JPEGView/WndButtonPanelCtl.h
+index b452650..a81cbca 100644
+--- a/src/JPEGView/WndButtonPanelCtl.h
++++ b/src/JPEGView/WndButtonPanelCtl.h
+@@ -11,7 +11,7 @@ public:
+ 	CWndButtonPanelCtl(CMainDlg* pMainDlg, CPanel* pImageProcPanel);
+ 	virtual ~CWndButtonPanelCtl();
+ 
+-	virtual float DimFactor() { return 0.1f; }
++	virtual float DimFactor() { return 0.0f; }
+ 
+ 	virtual bool IsVisible();
+ 	virtual bool IsActive() { return true; }
